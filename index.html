@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Task Manager</title>
+  <style>
+    :root{
+      --bg:#0b1020; --bg2:#0e1430;
+      --card:#0f172a; --card2:#101a36;
+      --text:#e5e7eb; --muted:#a1a8b5;
+      --accent:#22d3ee; --accent-2:#38bdf8;
+      --danger:#ef4444; --ok:#22c55e; --border:#1e2a47;
+      --ring: rgba(34,211,238,.35);
+    }
+    *{ box-sizing:border-box }
+    html,body{ height:100% }
+    body{
+      margin:0; font-family: ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial;
+      color:var(--text);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #1b2a6a22, transparent 60%),
+        radial-gradient(1000px 600px at 120% 10%, #00d1ff22, transparent 50%),
+        linear-gradient(180deg, var(--bg), var(--bg2));
+      min-height:100%;
+    }
+
+    /* Top bar */
+    .topbar{
+      position:sticky; top:0; z-index:20;
+      backdrop-filter: blur(8px);
+      background: linear-gradient(180deg, #0b1020cc, #0b102000);
+      border-bottom:1px solid var(--border);
+      padding:14px 18px;
+    }
+    .brand{
+      display:flex; align-items:center; gap:10px; max-width:1200px; margin:0 auto;
+    }
+    .brand .dot{
+      width:12px; height:12px; background:var(--accent); border-radius:999px;
+      box-shadow:0 0 24px var(--accent);
+    }
+    .brand h1{
+      margin:0; font-size:18px; letter-spacing:.3px; font-weight:700;
+    }
+
+    /* Shell & grid */
+    .shell{ max-width:1200px; margin:24px auto; padding:0 18px; }
+    .grid{
+      display:grid; gap:18px;
+      grid-template-columns: 1.3fr 1fr;
+    }
+    @media (max-width: 980px){
+      .grid{ grid-template-columns: 1fr; }
+    }
+
+    /* Cards */
+    .card{
+      background: linear-gradient(180deg, var(--card), var(--card2));
+      border:1px solid var(--border);
+      border-radius:18px; padding:18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.02);
+    }
+    .section-title{
+      margin:0 0 14px; font-size:16px; letter-spacing:.4px;
+      display:flex; align-items:center; gap:10px;
+    }
+    .badge{
+      font-size:12px; color:var(--bg2); background:var(--accent); padding:4px 8px; border-radius:999px;
+      font-weight:700;
+    }
+
+    /* Controls */
+    .row{ display:flex; gap:10px; margin-bottom: 16px; }
+    input[type="text"], .search{
+      flex:1; padding:12px 14px; border:1px solid var(--border); border-radius:12px;
+      background:#0a1224; color:var(--text); outline:none; transition:border .2s, box-shadow .2s, transform .05s;
+    }
+    input[type="text"]:focus, .search:focus{
+      border-color: var(--accent-2);
+      box-shadow: 0 0 0 6px var(--ring);
+    }
+    button{
+      padding:12px 14px; border:1px solid var(--border); border-radius:12px; cursor:pointer;
+      background: linear-gradient(180deg, #0c152e, #0a1224); color:var(--text); font-weight:600;
+      transition: transform .05s ease, border-color .2s;
+    }
+    button:hover{ border-color: var(--accent-2) }
+    button:active{ transform: translateY(1px) }
+    .primary{
+      background: linear-gradient(180deg, var(--accent), var(--accent-2));
+      color:#00121a; border-color: transparent;
+    }
+    .ghost{ background: transparent }
+    .danger{ border-color:#3a2030; background:linear-gradient(180deg, #2a0f1a, #1b0b13); color:#ffd9e1 }
+
+    /* Filter chips */
+    .chips{ display:flex; gap:8px; flex-wrap:wrap }
+    .chip{
+      padding:6px 10px; border:1px solid var(--border); border-radius:999px; font-size:12px; cursor:pointer;
+      background:#0b1326; color:var(--muted);
+    }
+    .chip.active{ border-color:var(--accent-2); color:var(--text) }
+
+    /* Task list */
+    ul{ list-style:none; padding:0; margin:0 }
+    .task{ display:grid; grid-template-columns: auto 1fr auto auto; gap:12px; align-items:center;
+           padding:12px; border:1px solid var(--border); border-radius:12px; background:#0a1224; margin-bottom:10px;
+           animation: fadeIn .25s ease-out;
+    }
+    @keyframes fadeIn{ from{ opacity:0; transform:translateY(4px)} to{opacity:1; transform:none} }
+    .desc.completed{ text-decoration: line-through; color: var(--muted) }
+    .meta{ font-size:12px; color: var(--muted) }
+    .icon-btn{
+      display:inline-flex; align-items:center; gap:6px;
+      background:transparent; color: var(--text);
+    }
+    .icon-btn:hover{ border-color: var(--accent-2) }
+
+    /* Right column: chat */
+    .chat-log{
+      display:flex; flex-direction:column-reverse; gap:10px;
+      max-height: 64vh; overflow:auto; border:1px solid var(--border); border-radius:12px; padding:10px; background:#0a1224;
+    }
+    .bubble{
+      max-width: 85%;
+      padding:10px 12px; border-radius:12px; border:1px solid var(--border);
+      background:linear-gradient(180deg, #0d1630, #0b132a);
+      font-size:14px; color:var(--muted);
+    }
+    .me{ align-self:flex-end; background: linear-gradient(180deg, #092235, #0a2c3e); color:#cfefff; border-color:#0f3850 }
+    .ai{ align-self:flex-start }
+    .hintbar{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px }
+    .hint{ font-size:12px; padding:6px 10px; border-radius:999px; background:#0c1a33; border:1px solid var(--border); color:var(--muted); cursor:pointer }
+    .hint:hover{ border-color: var(--accent-2); color: var(--text) }
+
+    /* Toast */
+    .toast{
+      position:fixed; right:20px; bottom:20px; background:#101a36; color:var(--text);
+      padding:12px 14px; border-radius:10px; border:1px solid var(--border); display:none;
+      box-shadow:0 6px 24px rgba(0,0,0,.35)
+    }
+
+    /* Tiny helper text */
+    .status{ margin-top:8px; color:var(--muted); font-size:14px }
+
+    /* SVG icons */
+    .svg{ width:16px; height:16px; opacity:.9 }
+    .ok{ color: var(--ok) }
+    .danger-col{ color: var(--danger) }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <div class="dot"></div>
+      <h1>AI Task Manager</h1>
+    </div>
+  </div>
+
+  <div class="shell">
+    <div class="grid">
+      <!-- LEFT: Task Manager -->
+      <div class="card">
+        <div class="section-title">
+          <span>Tasks</span>
+          <span class="badge" id="badgeCount">0</span>
+        </div>
+
+        <div class="row">
+          <input id="taskInput" type="text" placeholder="Add a new task and press Enter…" />
+          <button id="addBtn" class="primary">Add</button>
+        </div>
+
+        <div class="row" style="margin-top:-6px">
+          <input id="search" class="search" type="text" placeholder="Search tasks…" />
+          <button id="refreshBtn" class="ghost">
+            <svg class="svg" viewBox="0 0 24 24" fill="none"><path d="M21 12a9 9 0 1 1-2.64-6.36" stroke="currentColor" stroke-width="1.6"/><path d="M21 3v6h-6" stroke="currentColor" stroke-width="1.6"/></svg>
+            Refresh
+          </button>
+          <button id="clearCompletedBtn" class="ghost">
+            <svg class="svg ok" viewBox="0 0 24 24" fill="none"><path d="M20 7l-9 9-4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Clear Completed
+          </button>
+        </div>
+
+        <div class="chips" style="margin-bottom:12px">
+          <button class="chip active" data-filter="all">All</button>
+          <button class="chip" data-filter="active">Active</button>
+          <button class="chip" data-filter="completed">Completed</button>
+        </div>
+
+        <ul id="list"></ul>
+        <div class="status"><span id="counts">0 active • 0 completed</span></div>
+      </div>
+
+      <!-- RIGHT: Chat with AI -->
+      <div class="card">
+        <div class="section-title">
+          <span>Chat with AI</span>
+        </div>
+
+        <div class="hintbar">
+          <button class="hint" data-msg="add buy milk">add buy milk</button>
+          <button class="hint" data-msg="show my tasks">show my tasks</button>
+          <button class="hint" data-msg="complete the first task">complete the first task</button>
+          <button class="hint" data-msg="delete the second task">delete the second task</button>
+        </div>
+
+        <div class="row">
+          <input id="chatInput" type="text" placeholder="e.g., add buy eggs, delete the 2nd task, show my list" />
+          <button id="chatBtn" class="primary">Ask AI</button>
+        </div>
+
+        <div class="chat-log" id="chatLog"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const API_BASE = 'http://127.0.0.1:5000';
+
+    // ------- Elements
+    const listEl = document.getElementById('list');
+    const inputEl = document.getElementById('taskInput');
+    const addBtn = document.getElementById('addBtn');
+    const toastEl = document.getElementById('toast');
+    const countsEl = document.getElementById('counts');
+    const badgeEl = document.getElementById('badgeCount');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const searchEl = document.getElementById('search');
+    const clearCompletedBtn = document.getElementById('clearCompletedBtn');
+
+    const chips = Array.from(document.querySelectorAll('.chip'));
+    let currentFilter = 'all';
+    let query = '';
+
+    function toast(msg){
+      toastEl.textContent = msg;
+      toastEl.style.display = 'block';
+      setTimeout(()=> toastEl.style.display='none', 1600);
+    }
+
+    function iconTrash(){
+      const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('viewBox','0 0 24 24'); svg.classList.add('svg','danger-col');
+      svg.innerHTML = '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V5h6v2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>';
+      return svg;
+    }
+
+    function formatAgo(iso){
+      if(!iso) return '';
+      const d = new Date(iso); const diff = (Date.now()-d.getTime())/1000;
+      if(diff < 60) return 'just now';
+      if(diff < 3600) return Math.floor(diff/60)+'m ago';
+      if(diff < 86400) return Math.floor(diff/3600)+'h ago';
+      return d.toLocaleString();
+    }
+
+    function rowTemplate(task){
+      const li = document.createElement('li'); li.className='task';
+
+      // Checkbox
+      const cb = document.createElement('input'); cb.type='checkbox'; cb.checked=!!task.completed; cb.disabled=!!task.completed;
+      cb.addEventListener('change', async (e)=>{
+        if(e.target.checked){
+          try{
+            await fetch(`${API_BASE}/tasks/${task.id}/complete`, { method: 'PUT' });
+            task.completed = true; render(); toast('Marked complete');
+          }catch{ toast('Failed to complete'); }
+        }
+      });
+
+      // Description
+      const desc = document.createElement('div');
+      desc.className = 'desc'+(task.completed?' completed':'');
+      desc.textContent = task.description;
+
+      // Meta
+      const meta = document.createElement('div'); meta.className='meta';
+      meta.textContent = `#${task.id} • ${formatAgo(task.created_at)}`;
+
+      // Delete button
+      const del = document.createElement('button'); del.className='icon-btn';
+      del.appendChild(iconTrash());
+      del.addEventListener('click', async ()=>{
+        try{
+          const res = await fetch(`${API_BASE}/tasks/${task.id}`, { method:'DELETE' });
+          if(!res.ok) throw 0;
+          toast('Deleted');
+          await load();
+        }catch{ toast('Failed to delete'); }
+      });
+
+      li.appendChild(cb);
+      li.appendChild(desc);
+      li.appendChild(meta);
+      li.appendChild(del);
+      return li;
+    }
+
+    function applyFilters(tasks){
+      let t = tasks;
+      if(currentFilter==='active') t = t.filter(x=>!x.completed);
+      if(currentFilter==='completed') t = t.filter(x=>x.completed);
+      if(query) t = t.filter(x=> x.description.toLowerCase().includes(query));
+      return t;
+    }
+
+    function render(tasks = window.__tasks || []){
+      const filtered = applyFilters(tasks);
+      listEl.innerHTML = '';
+      if(filtered.length===0){
+        const empty = document.createElement('div');
+        empty.className='status';
+        empty.textContent = 'No tasks match your filters.';
+        listEl.appendChild(empty);
+      }else{
+        filtered.forEach(t=> listEl.appendChild(rowTemplate(t)));
+      }
+      const active = tasks.filter(t=>!t.completed).length;
+      const completed = tasks.length - active;
+      countsEl.textContent = `${active} active • ${completed} completed`;
+      badgeEl.textContent = tasks.length;
+    }
+
+    async function load(){
+      const res = await fetch(`${API_BASE}/tasks`);
+      const data = await res.json();
+      window.__tasks = data;
+      render(data);
+    }
+
+    async function add(){
+      const description = (inputEl.value||'').trim();
+      if(!description) return;
+      addBtn.disabled = true;
+      try{
+        const res = await fetch(`${API_BASE}/tasks`,{
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ description })
+        });
+        if(!res.ok) throw 0;
+        inputEl.value=''; toast('Added'); await load();
+      }catch{ toast('Failed to add'); }
+      finally{ addBtn.disabled=false; }
+    }
+
+    addBtn.addEventListener('click', add);
+    inputEl.addEventListener('keydown', e=>{ if(e.key==='Enter') add(); });
+    refreshBtn.addEventListener('click', load);
+    searchEl.addEventListener('input', e=>{ query = (e.target.value||'').trim().toLowerCase(); render(); });
+    chips.forEach(chip=>{
+      chip.addEventListener('click', ()=>{
+        chips.forEach(c=>c.classList.remove('active'));
+        chip.classList.add('active');
+        currentFilter = chip.dataset.filter;
+        render();
+      });
+    });
+
+    clearCompletedBtn.addEventListener('click', async()=>{
+      const done = (window.__tasks||[]).filter(t=>t.completed).map(t=>t.id);
+      if(done.length===0) return toast('No completed tasks');
+      try{
+        for(const id of done){
+          await fetch(`${API_BASE}/tasks/${id}`, { method:'DELETE' });
+        }
+        toast('Cleared completed'); await load();
+      }catch{ toast('Failed to clear some items'); }
+    });
+
+    // --------------------
+    // Chat with AI
+    // --------------------
+    const chatInput = document.getElementById('chatInput');
+    const chatBtn = document.getElementById('chatBtn');
+    const chatLog = document.getElementById('chatLog');
+
+    function logChat(who, text){
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble ' + (who==='You' ? 'me':'ai');
+      bubble.textContent = `${who}: ${text}`;
+      chatLog.prepend(bubble);
+    }
+
+    async function callTool(fn, params){
+      if(fn==='addTask'){
+        const description = (params?.description||'').trim();
+        if(!description) return toast('AI gave empty description');
+        const res = await fetch(`${API_BASE}/tasks`,{
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ description })
+        });
+        if(!res.ok) return toast('Failed to add (AI)');
+        toast('Added (AI)'); await load();
+      }else if(fn==='viewTasks'){
+        await load(); toast('Refreshed list (AI)');
+      }else if(fn==='completeTask'){
+        const id = Number(params?.task_id); if(!id) return toast('AI did not give a valid task_id');
+        const res = await fetch(`${API_BASE}/tasks/${id}/complete`,{ method:'PUT' });
+        if(!res.ok) return toast('Failed to complete (AI)');
+        toast(`Completed #${id} (AI)`); await load();
+      }else if(fn==='deleteTask'){
+        const id = Number(params?.task_id); if(!id) return toast('AI did not give a valid task_id');
+        const res = await fetch(`${API_BASE}/tasks/${id}`,{ method:'DELETE' });
+        if(!res.ok) return toast('Failed to delete (AI)');
+        toast(`Deleted #${id} (AI)`); await load();
+      }else{
+        toast('Unknown function from AI');
+      }
+    }
+
+    async function askAI(){
+      const message = (chatInput.value||'').trim();
+      if(!message) return;
+      chatBtn.disabled = true;
+      logChat('You', message);
+      try{
+        const res = await fetch(`${API_BASE}/ai/parse`,{
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ message })
+        });
+        const data = await res.json();
+        if(data.error){
+          toast(data.error); logChat('AI', `Error: ${data.error}`);
+        }else{
+          logChat('AI → function', `${data.function} ${JSON.stringify(data.parameters)}`);
+          await callTool(data.function, data.parameters);
+        }
+      }catch(e){
+        toast('AI request failed'); logChat('AI','Request failed');
+      }finally{
+        chatBtn.disabled=false; chatInput.value='';
+      }
+    }
+
+    chatBtn.addEventListener('click', askAI);
+    chatInput.addEventListener('keydown', e=>{ if(e.key==='Enter') askAI(); });
+
+    // Quick hints
+    document.querySelectorAll('.hint').forEach(h=>{
+      h.addEventListener('click', ()=>{
+        chatInput.value = h.dataset.msg; askAI();
+      });
+    });
+
+    // Initial load
+    load();
+  </script>
+</body>
+</html>
